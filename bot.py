@@ -1,46 +1,32 @@
-import requests
-from telegram import Update
-from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, ContextTypes, filters
 import os
+import threading
+from flask import Flask
+from telegram import Bot, Update
+from telegram.ext import Updater, CommandHandler, CallbackContext
 
-# ====== НАСТРОЙКИ ======
+# --- Переменные окружения ---
 TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN")
-HF_TOKEN = os.environ.get("HF_TOKEN")
-MODEL = "microsoft/DialoGPT-medium"  # можно поменять на другую модель
+HF_TOKEN = os.environ.get("HF_TOKEN")  # если используешь Hugging Face API
 
-# ====== ФУНКЦИЯ ГЕНЕРАЦИИ ======
-def generate_response(prompt):
-    url = f"https://api-inference.huggingface.co/models/{MODEL}"
-    headers = {"Authorization": f"Bearer {HF_TOKEN}"}
-    payload = {"inputs": prompt}
-    try:
-        response = requests.post(url, headers=headers, json=payload, timeout=30)
-        data = response.json()
-        if isinstance(data, list) and "generated_text" in data[0]:
-            return data[0]["generated_text"]
-        elif isinstance(data, dict) and "error" in data:
-            return f"⚠️ Ошибка модели: {data['error']}"
-        else:
-            return str(data)
-    except Exception as e:
-        return f"❌ Ошибка запроса: {e}"
+# --- Функции Telegram бота ---
+def start(update: Update, context: CallbackContext):
+    update.message.reply_text("Бот запущен 🚀")
 
-# ====== TELEGRAM ОБРАБОТЧИКИ ======
-async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("Привет! Я ИИ-бот, работаю на Render 🚀")
+# --- Инициализация бота ---
+updater = Updater(token=TELEGRAM_TOKEN, use_context=True)
+dispatcher = updater.dispatcher
+dispatcher.add_handler(CommandHandler("start", start))
 
-async def reply(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    user_text = update.message.text
-    await update.message.chat.send_action(action="typing")
-    answer = generate_response(user_text)
-    await update.message.reply_text(answer)
+# --- Запуск polling в отдельном потоке ---
+threading.Thread(target=updater.start_polling, daemon=True).start()
 
-# ====== ЗАПУСК ======
-app = ApplicationBuilder().token(TELEGRAM_TOKEN).build()
-app.add_handler(CommandHandler("start", start))
-app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, reply))
+# --- Мини HTTP сервер для Render ---
+app = Flask("dummy")
 
-if __name__ == "__main__":
-    print("Бот запущен 🚀")
-    app.run_polling()
+@app.route("/")
+def home():
+    return "Bot is running!"
 
+# --- Render ожидает порт из переменной PORT ---
+port = int(os.environ.get("PORT", 10000))
+app.run(host="0.0.0.0", port=port)
