@@ -1,24 +1,23 @@
 import os
 import threading
 from flask import Flask
-from telegram import Bot, Update
-from telegram.ext import Updater, CommandHandler, CallbackContext
+from telegram import Update
+from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes
 
 # --- Переменные окружения ---
 TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN")
 HF_TOKEN = os.environ.get("HF_TOKEN")  # если используешь Hugging Face API
 
 # --- Функции Telegram бота ---
-def start(update: Update, context: CallbackContext):
-    update.message.reply_text("Бот запущен 🚀")
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text("Бот запущен 🚀")
 
 # --- Инициализация бота ---
-updater = Updater(token=TELEGRAM_TOKEN, use_context=True)
-dispatcher = updater.dispatcher
-dispatcher.add_handler(CommandHandler("start", start))
+app_bot = ApplicationBuilder().token(TELEGRAM_TOKEN).build()
+app_bot.add_handler(CommandHandler("start", start))
 
 # --- Запуск polling в отдельном потоке ---
-threading.Thread(target=updater.start_polling, daemon=True).start()
+threading.Thread(target=app_bot.run_polling, daemon=True).start()
 
 # --- Мини HTTP сервер для Render ---
 app = Flask("dummy")
